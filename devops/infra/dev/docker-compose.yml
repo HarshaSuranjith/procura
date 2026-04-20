@@ -1,0 +1,171 @@
+services:
+  #######################################################################
+  ### PostgreSQL Database Service
+  #######################################################################
+  postgres:
+    image: postgres:18-alpine
+    container_name: procura_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: procuradb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data:z
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+        reservations:
+          memory: 512m
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U procura -d procuradb" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - procura-network
+
+  #######################################################################
+  ### RabbitMQ Messaging Service
+  #######################################################################
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: procura_rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: procura
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq:z
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "check_port_connectivity" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - procura-network
+
+  ########################################################################
+  ### Prometheus Monitoring Service
+  ########################################################################
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: procura_prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+      - "--web.enable-lifecycle"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,z
+      - prometheus_data:/prometheus
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    ports:
+      - "9090:9090"
+    networks:
+      - procura-network
+
+  #######################################################################
+  ### Loki
+  #######################################################################
+  loki:
+    image: grafana/loki:latest
+    container_name: procura_loki
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro,z
+      - loki_data:/loki
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    ports:
+      - "3100:3100"
+    networks:
+      - procura-network
+
+  #######################################################################
+  ### Tempo
+  #######################################################################
+  tempo:
+    image: grafana/tempo:latest
+    container_name: procura_tempo
+    command: "-config.file=/etc/tempo/tempo.yml"
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro,z
+      - tempo_data:/var/tempo,z
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    networks:
+      - procura-network
+
+  ########################################################################
+  ### Grafana
+  ########################################################################
+  grafana:
+    image: grafana/grafana:latest
+    container_name: procura_grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_FEATURE_TOGGLES_ENABLE: "traceqlEditor"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana:z
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro,z
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 256m
+    networks:
+      - procura-network
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  grafana_data:
+
+networks:
+  procura-network:
+    driver: bridge
+

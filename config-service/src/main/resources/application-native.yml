@@ -1,0 +1,9 @@
+spring:
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - classpath:/config/
+            - classpath:/config/application-{profile}.yml
+            - classpath:/config/{application}/

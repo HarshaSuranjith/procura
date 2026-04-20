@@ -1,0 +1,9 @@
+spring:
+  config:
+    import: "configserver:http://localhost:8888"
+  cloud:
+    config:
+      username: ${CONFIG_USER_NAME}
+      password: ${CONFIG_USER_PASSWORD}
+      fail-fast: true
+
