@@ -1,4 +1,6 @@
 spring:
+  application:
+    name: config-service
   security:
     user:
       name: ${CONFIG_USER_NAME}
@@ -19,3 +21,17 @@ management:
   endpoint:
     health:
       show-details: always
+
+  tracing:
+    sampling:
+      probability: 1.0
+
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+
+logging:
+#  pattern:
+#    correlation: "[${spring.application.name},%X{traceId:-},%X{spanId:-}]"
+  level:
+    com.github.loki4j: DEBUG

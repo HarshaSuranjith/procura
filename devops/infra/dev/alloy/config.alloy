@@ -1,0 +1,43 @@
+// ── Receive OTLP logs from Spring Boot ──
+otelcol.receiver.otlp "default" {
+  http { endpoint = "0.0.0.0:4318" }
+
+  output {
+    logs = [otelcol.exporter.loki.default.input]
+  }
+}
+
+// ── Discover all Podman containers ──
+discovery.docker "containers" {
+  host = "unix:///run/user/1000/podman/podman.sock"
+}
+
+// ── Exclude Spring Boot (it sends structured logs via OTLP instead) ──
+discovery.relabel "exclude_spring" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/procura_.*service.*"
+    action        = "drop"
+  }
+}
+
+// ── Scrape RabbitMQ + Postgres stdout via Podman socket ──
+loki.source.docker "container_logs" {
+  host       = "unix:///run/user/1000/podman/podman.sock"
+  targets    = discovery.relabel.exclude_spring.output
+  forward_to = [loki.write.default.receiver]
+}
+
+// ── Forward OTLP logs → Loki ──
+otelcol.exporter.loki "default" {
+  forward_to = [loki.write.default.receiver]
+}
+
+// ── Write all logs → Loki ──
+loki.write "default" {
+  endpoint {
+    url = "http://procura_loki:3100/loki/api/v1/push"
+  }
+}

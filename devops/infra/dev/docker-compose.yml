@@ -105,6 +105,23 @@ services:
     networks:
       - procura-network
 
+#  #######################################################################
+#  ### Alloy
+#  #######################################################################
+#  alloy:
+#    image: grafana/alloy:latest
+#    container_name: procura_alloy
+#    volumes:
+#      - alloy_data:/var/lib/alloy:z
+#      - ./alloy/config.alloy:/etc/alloy/config.alloy:z
+#      - /run/user/1000/podman/podman.sock:/run/user/1000/podman/podman.sock:z
+#    command: run --storage.path=/var/lib/alloy --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+#    ports:
+#      - "4319:4318"   # OTLP HTTP for logs (4318 already taken by Tempo)
+#      - "12345:12345" # Alloy debug UI
+#    depends_on:
+#      - loki
+
   #######################################################################
   ### Tempo
   #######################################################################
@@ -117,6 +134,7 @@ services:
       - tempo_data:/var/tempo,z
     ports:
       - "3200:3200"
+      - "9411:9411"
       - "4317:4317"
       - "4318:4318"
     deploy:
@@ -164,6 +182,7 @@ volumes:
   loki_data:
   tempo_data:
   grafana_data:
+  alloy_data:
 
 networks:
   procura-network:

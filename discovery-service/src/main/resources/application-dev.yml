@@ -6,4 +6,7 @@ spring:
       username: ${CONFIG_USER_NAME}
       password: ${CONFIG_USER_PASSWORD}
       fail-fast: true
+      retry:
+        max-attempts: 5
+        initial-interval: 1500
 
